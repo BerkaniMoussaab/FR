@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-4">
+    <h2 class="text-center mb-4" style="color: {{ colors.primary }};">
+        {{ translations['title'] }} - صور الموظفين
+    </h2>
+
+    <div id="employee-gallery" class="row g-3">
+        <!-- Employee cards will be inserted dynamically -->
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    fetch('/api/employees')
+        .then(response => response.json())
+        .then(data => {
+            const gallery = document.getElementById('employee-gallery');
+            gallery.innerHTML = '';
+
+            data.forEach(emp => {
+                const col = document.createElement('div');
+                col.className = 'col-md-3 col-sm-6';
+
+                col.innerHTML = `
+                    <div class="card shadow-sm text-center">
+                        <img src="${emp.image}" class="card-img-top rounded" alt="Employee Image" style="height: 200px; object-fit: cover;">
+                        <div class="card-body">
+                            <h5 class="card-title">${emp.name}</h5>
+                            <p class="card-text">
+                                <small class="text-muted">تاريخ التسجيل: ${emp.registration_date}</small><br>
+                                ${emp.is_unknown ? '<span class="badge bg-warning text-dark">غير معروف</span>' : ''}
+                            </p>
+                        </div>
+                    </div>
+                `;
+                gallery.appendChild(col);
+            });
+        })
+        .catch(error => {
+            console.error('Error loading employees:', error);
+        });
+});
+</script>
+{% endblock %}

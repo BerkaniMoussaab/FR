@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container my-4">
+    <!-- Page Header -->
+    <div class="text-center mb-4">
+        <h2 class="fw-bold">{{ translations.mark_attendance }}</h2>
+        <p class="text-muted">استخدم الكاميرا لتسجيل الحضور بسهولة وأمان</p>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left Column: Attendance & Last Attendance -->
+        <div class="col-md-6">
+            <!-- Attendance Card -->
+            <div class="card shadow-sm border-0">
+                <div class="card-body text-center">
+                    <h5 class="card-title mb-3">تسجيل الحضور</h5>
+                    
+                    <button id="start-attendance-camera" class="btn btn-primary mb-3 d-none">
+                        <i class="fas fa-camera me-2"></i> بدء مراجعة الوجه
+                    </button>
+
+                    <!-- Status Toast -->
+                    <div id="attendance-status" class="toast align-items-center text-white bg-info border-0 mb-3" role="alert" style="display: none;">
+                        <div class="d-flex">
+                            <div class="toast-body" id="status-text">
+                                جاري التحميل...
+                            </div>
+                            <button type="button" class="btn-close btn-close-white me-2 m-auto" aria-label="Close" onclick="$('#attendance-status').fadeOut()"></button>
+                        </div>
+                    </div>
+
+                    <!-- Spinner -->
+                    <div id="attendance-spinner" class="spinner-border text-primary" role="status" style="display: none;">
+                        <span class="visually-hidden">جاري التحميل...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Last Attendance Card -->
+            <div class="card shadow-sm border-0 mt-3">
+                <div class="card-body text-center">
+                    <h5 class="card-title mb-3">آخر حضور مسجل</h5>
+                    <div id="last-attendance" class="alert alert-secondary py-3">
+                        <p class="mb-0">لا يوجد حضور مسجل بعد.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Camera Preview -->
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-body text-center">
+                    <h5 class="card-title mb-3">معاينة الكاميرا</h5>
+                    <div id="attendance-preview" class="bg-dark text-white rounded position-relative overflow-hidden" 
+                         style="width: 100%; height: 300px; display: flex; align-items: center; justify-content: center;">
+                        <p id="preview-text" class="text-muted animate-pulse">جاري تفعيل الكاميرا...</p>
+                        <video id="attendance-video" width="100%" height="100%" 
+                               style="display: none; object-fit: cover; border-radius: 5px;" playsinline muted></video>
+                    </div>
+                    <canvas id="attendance-canvas" style="display: none;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Optional CSS for Animation -->
+<style>
+@keyframes pulse {
+    0% { opacity: 0.4; }
+    50% { opacity: 1; }
+    100% { opacity: 0.4; }
+}
+.animate-pulse {
+    animation: pulse 1.5s infinite;
+}
+</style>
+
+<script>
+// --- JS logic remains similar, minor adjustments for UX ---
+let attendanceStream = null;
+let isProcessing = false;
+
+function isCameraSupported() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+}
+
+function initializeAttendance() {
+    if (typeof $ === 'undefined') {
+        const errorDiv = document.createElement('div');
+        errorDiv.innerHTML = '<div class="alert alert-danger text-center">خطأ: لم يتم تحميل مكتبة jQuery.</div>';
+        document.querySelector('.container').prepend(errorDiv);
+        return false;
+    }
+
+    $('#start-attendance-camera').click(startAttendanceCamera);
+
+    if (isCameraSupported()) {
+        $('#start-attendance-camera').removeClass('d-none');
+        $('#attendance-preview').show();
+        startAttendanceCamera();
+    } else {
+        showStatus('متصفحك لا يدعم كاميرا الويب. يرجى تحديث المتصفح.', 'danger');
+    }
+
+    return true;
+}
+
+function showStatus(message, type='info') {
+    $('#attendance-status').removeClass().addClass(`toast align-items-center text-white bg-${type} border-0`).show();
+    $('#status-text').text(message);
+    setTimeout(() => $('#attendance-status').fadeOut(), 4000);
+}
+
+function startAttendanceCamera() {
+    showStatus('جاري تفعيل الكاميرا...', 'info');
+    $('#attendance-spinner').show();
+
+    navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } } })
+        .then(stream => {
+            attendanceStream = stream;
+            const video = $('#attendance-video')[0];
+            video.srcObject = stream;
+            video.onloadedmetadata = () => {
+                video.style.display = 'block';
+                video.play().catch(err => showStatus('خطأ في تشغيل الكاميرا.', 'danger'));
+                $('#preview-text').hide();
+                $('#attendance-spinner').hide();
+                $('#start-attendance-camera').prop('disabled', true);
+                processAttendance();
+            };
+        })
+        .catch(err => {
+            console.error(err);
+            showStatus('تعذر الوصول إلى الكاميرا. يرجى التحقق من الأذونات أو استخدام HTTPS.', 'danger');
+            $('#attendance-spinner').hide();
+        });
+}
+
+function processAttendance() {
+    if (!attendanceStream || isProcessing) return;
+    isProcessing = true;
+
+    const video = $('#attendance-video')[0];
+    const canvas = $('#attendance-canvas')[0];
+    const context = canvas.getContext('2d');
+
+    if (video.readyState < 2) {
+        isProcessing = false;
+        setTimeout(processAttendance, 100);
+        return;
+    }
+
+    try {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageData = canvas.toDataURL('image/jpeg', 0.8);
+
+        $.ajax({
+            url: '/api/mark_attendance',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ image: imageData }),
+            success: function(response) {
+                if (response.error) showStatus(response.error, 'danger');
+                else if (response.unknown_face) showStatus(response.message, 'warning');
+                else showStatus(response.success, 'success');
+            },
+            error: function() { showStatus("خطأ في تسجيل الحضور.", 'danger'); },
+            complete: function() {
+                isProcessing = false;
+                setTimeout(processAttendance, 2000);
+            }
+        });
+    } catch (err) {
+        console.error(err);
+        isProcessing = false;
+        setTimeout(processAttendance, 1000);
+    }
+}
+
+function fetchLastAttendance() {
+    $.get('/api/last_attendance', function(data) {
+        if (data && !data.error) {
+            $('#last-attendance').removeClass().addClass('alert alert-info').html(`
+                <strong>الموظف:</strong> ${data.name} <br>
+                <strong>التاريخ:</strong> ${data.timestamp}
+            `);
+        } else {
+            $('#last-attendance').removeClass().addClass('alert alert-secondary').html('<p class="mb-0">لا يوجد حضور مسجل بعد.</p>');
+        }
+    }).fail(() => {
+        $('#last-attendance').removeClass().addClass('alert alert-danger').html('<p class="mb-0">تعذر الاتصال بالخادم.</p>');
+    });
+}
+
+window.addEventListener('beforeunload', () => {
+    if (attendanceStream) attendanceStream.getTracks().forEach(track => track.stop());
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    const checkJQuery = setInterval(() => {
+        if (typeof $ !== 'undefined') {
+            clearInterval(checkJQuery);
+            initializeAttendance();
+        }
+    }, 100);
+    setTimeout(() => clearInterval(checkJQuery), 5000);
+
+    fetchLastAttendance();
+    setInterval(fetchLastAttendance, 5000);
+});
+</script>
+{% endblock %}

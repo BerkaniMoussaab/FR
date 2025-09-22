@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance History</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3f37c9;
+            --success: #4cc9f0;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --present: #4ade80;
+            --late: #fbbf24;
+            --absent: #ef4444;
+        }
+        
+        body {
+            background-color: #f5f7fb;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 20px;
+        }
+        
+        .card {
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            border: none;
+            margin-bottom: 24px;
+        }
+        
+        .card-header {
+            background: linear-gradient(120deg, var(--primary), var(--secondary));
+            color: white;
+            border-bottom: none;
+            padding: 20px 25px;
+            border-radius: 12px 12px 0 0 !important;
+        }
+        
+        .card-body {
+            padding: 25px;
+        }
+        
+        .page-title {
+            color: white;
+            font-weight: 700;
+            margin-bottom: 0;
+        }
+        
+        .filter-section {
+            background-color: #f9fafc;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .input-group-text {
+            background-color: #eef2f7;
+            border: none;
+            font-weight: 500;
+        }
+        
+        .form-control {
+            border: 1px solid #e2e8f0;
+            padding: 10px 15px;
+            height: 45px;
+        }
+        
+        .form-control:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 0.25rem rgba(67, 97, 238, 0.15);
+        }
+        
+        .btn-primary {
+            background-color: var(--primary);
+            border-color: var(--primary);
+            padding: 10px 20px;
+            font-weight: 500;
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--secondary);
+            border-color: var(--secondary);
+        }
+        
+        .table th {
+            background-color: #eef2f7;
+            color: var(--dark);
+            vertical-align: middle;
+            padding: 15px;
+            font-weight: 600;
+            border-top: 1px solid #dee2e6;
+        }
+        
+        .table td {
+            vertical-align: middle;
+            padding: 15px;
+            border-top: 1px solid #f1f5f9;
+        }
+        
+        .status-badge {
+            padding: 8px 16px;
+            border-radius: 50px;
+            font-weight: 500;
+            font-size: 0.85rem;
+        }
+        
+        .present {
+            background-color: rgba(76, 201, 240, 0.15);
+            color: var(--present);
+        }
+        
+        .late {
+            background-color: rgba(251, 191, 36, 0.15);
+            color: var(--late);
+        }
+        
+        .absent {
+            background-color: rgba(239, 68, 68, 0.15);
+            color: var(--absent);
+        }
+        
+        .employee-img {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px solid #eef2f7;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .no-records {
+            text-align: center;
+            padding: 40px;
+            color: #94a3b8;
+        }
+        
+        .no-records i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            display: block;
+        }
+        
+        @media (max-width: 768px) {
+            .card-body {
+                padding: 15px;
+            }
+            
+            .filter-section {
+                padding: 15px;
+            }
+            
+            .employee-img {
+                width: 60px;
+                height: 60px;
+            }
+            
+            .table-responsive {
+                border-radius: 8px;
+                overflow: hidden;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="page-title"><i class="fas fa-history me-2"></i>{{ translations.attendance_history }}</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="filter-section">
+                            <div class="row g-3 align-items-end">
+                                <div class="col-md-4">
+                                    <label class="form-label">{{ translations.date }}</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="fas fa-calendar-alt"></i></span>
+                                        <input type="date" id="filter-date" class="form-control">
+                                    </div>
+                                </div>
+                                <div class="col-md-2">
+                                    <button id="filter-btn" class="btn btn-primary w-100">
+                                        <i class="fas fa-filter me-1"></i> {{ translations.filter }}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>{{ translations.photo }}</th>
+                                        <th>{{ translations.name }}</th>
+                                        <th>{{ translations.date }}</th>
+                                        <th>{{ translations.time }}</th>
+                                        <th>{{ translations.status }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-table-body">
+                                    <!-- History records will be loaded here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+    $(document).ready(function () {
+        // Set today's date as default
+        const today = new Date().toISOString().split('T')[0];
+        $('#filter-date').val(today);
+
+        // Load history on page load
+        loadHistory();
+
+        // Reload when filter button is clicked
+        $('#filter-btn').click(function () {
+            loadHistory();
+        });
+    });
+
+    function loadHistory() {
+        const filterDate = $('#filter-date').val();
+
+        // Show loading state
+        const tableBody = $('#history-table-body');
+        tableBody.html(`
+            <tr>
+                <td colspan="5" class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Loading records...</p>
+                </td>
+            </tr>
+        `);
+
+        $.get('/api/history', { date: filterDate }, function (data) {
+            tableBody.empty();
+
+            if (!data || data.length === 0) {
+                tableBody.append(`
+                    <tr>
+                        <td colspan="5" class="no-records">
+                            <i class="fas fa-inbox"></i>
+                            <h5>No records found</h5>
+                            <p class="text-muted">Try selecting a different date</p>
+                        </td>
+                    </tr>
+                `);
+                return;
+            }
+
+            data.forEach(function (record) {
+                const [employeeId, name, date, time, status] = record;
+
+                let statusClass = '';
+                if (status === '{{ translations.present }}') {
+                    statusClass = 'present';
+                } else if (status === '{{ translations.late }}') {
+                    statusClass = 'late';
+                } else if (status === '{{ translations.absent }}') {
+                    statusClass = 'absent';
+                }
+
+                const imageUrl = `/api/employee_image/${employeeId}`;
+
+                const row = `
+                    <tr>
+                        <td>
+                            <img src="${imageUrl}" alt="${name}" class="employee-img">
+                        </td>
+                        <td>${name}</td>
+                        <td>${date}</td>
+                        <td>${time}</td>
+                        <td><span class="status-badge ${statusClass}">${status}</span></td>
+                    </tr>
+                `;
+                tableBody.append(row);
+            });
+
+        }).fail(function (xhr) {
+            console.error("API request failed:", xhr.responseText);
+            tableBody.empty();
+            tableBody.append(`
+                <tr>
+                    <td colspan="5" class="text-center text-danger py-4">
+                        <i class="fas fa-exclamation-triangle fa-2x mb-2"></i>
+                        <h5>Error loading data</h5>
+                        <p class="text-muted">Please try again later</p>
+                    </td>
+                </tr>
+            `);
+        });
+    }
+    </script>
+</body>
+</html>

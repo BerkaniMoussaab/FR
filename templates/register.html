@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12 text-center mb-4">
+        <h2>{{ translations.register_employee }}</h2>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">{{ translations.employee_name }}</h5>
+                <div class="mb-3">
+                    <input type="text" id="employee-name" class="form-control" placeholder="{{ translations.employee_name }}">
+                </div>
+              
+                <button id="start-camera" class="btn btn-primary">
+                    <i class="fas fa-camera"></i> {{ translations.start_camera }}
+                </button>
+                  <button id="capture-image" class="btn btn-warning" disabled>
+    <i class="fas fa-camera"></i> التقاط صورة
+</button>
+                <button id="save-employee" class="btn btn-success" disabled>
+                    <i class="fas fa-save"></i> {{ translations.save_employee }}
+                </button>
+            </div>
+        </div>
+    </div>
+    
+<div class="col-md-6">
+        <div class="card">
+            <div class="card-body text-center">
+                <h5 class="card-title">معاينة الكاميرا</h5>
+                <div id="camera-preview" class="bg-dark text-white" style="width: 100%; height: 300px; display: flex; align-items: center; justify-content: center; position: relative;">
+                    <p id="preview-instruction">اضغط على زر التشغيل لبدء الكاميرا</p>
+                    <video id="video" width="100%" height="300" style="display: none; object-fit: cover;"></video>
+                </div>
+                <canvas id="canvas" style="display: none;"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<script>
+// Check if jQuery is available and provide fallback or error handling
+function initializeRegisterPage() {
+    // Check if jQuery is available
+    if (typeof $ === 'undefined') {
+        console.error('jQuery is not loaded - cannot initialize register functionality');
+        // Show error message to user
+        const errorMsg = document.createElement('div');
+        errorMsg.innerHTML = '<div class="alert alert-danger">خطأ: لم يتم تحميل مكتبة jQuery. يرجى التأكد من الاتصال بالإنترنت.</div>';
+        document.querySelector('.container').insertBefore(errorMsg, document.querySelector('.container').firstChild);
+        return false;
+    }
+    
+    // Initialize event handlers after confirming jQuery is loaded
+   $('#start-camera').on('click', function () {
+    startCamera();
+    });
+
+    $('#capture-image').on('click', function () {
+        captureImage();
+    });
+
+    $('#save-employee').on('click', function () {
+        saveEmployee();
+    });
+
+    return true;
+}
+
+let stream = null;
+let capturedImage = null;
+
+// Wait for DOM and jQuery to be ready
+document.addEventListener('DOMContentLoaded', function() {
+    // Ensure jQuery is loaded before trying to use it
+    const checkJQuery = setInterval(() => {
+        if (typeof $ !== 'undefined') {
+            clearInterval(checkJQuery);
+            initializeRegisterPage();
+        }
+    }, 100);
+    
+    // Timeout after 5 seconds in case jQuery never loads
+    setTimeout(() => {
+        clearInterval(checkJQuery);
+        if (typeof $ === 'undefined') {
+            console.error('jQuery failed to load within timeout period');
+        }
+    }, 5000);
+});
+
+function startCamera() {
+    const previewInstruction = document.getElementById('preview-instruction');
+    if (previewInstruction) {
+        previewInstruction.style.display = 'none';
+    }
+
+    navigator.mediaDevices.getUserMedia({ video: true })
+        .then(function (mediaStream) {
+            stream = mediaStream;
+            const video = document.getElementById('video');
+            video.srcObject = mediaStream;
+            video.play();
+
+            video.style.display = 'block';
+            $('#start-camera').prop('disabled', true);
+            $('#capture-image').prop('disabled', false); // Enable capture button
+        })
+        .catch(function (err) {
+            console.error("Error accessing camera: ", err);
+            alert("خطأ في الوصول إلى الكاميرا: " + err.message);
+            if (previewInstruction) {
+                previewInstruction.style.display = 'block';
+            }
+        });
+}
+
+
+function captureImage() {
+    if (stream) {
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const context = canvas.getContext('2d');
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        capturedImage = canvas.toDataURL('image/jpeg');
+
+        $('#camera-preview').html('<img src="' + capturedImage + '" style="max-width: 100%; max-height: 300px;">');
+
+        $('#save-employee').prop('disabled', false); // Enable save button
+        $('#capture-image').prop('disabled', true);  // Disable capture to prevent retake until restart
+    }
+}
+
+
+function saveEmployee() {
+    // Check if jQuery is available before using it
+    if (typeof $ === 'undefined') {
+        console.error('jQuery is not loaded - cannot save employee');
+        alert("خطأ في تحميل المكتبة. يرجى تحديث الصفحة.");
+        return;
+    }
+    
+    const name = $('#employee-name').val().trim();
+    if (!name) {
+        alert("{{ translations.please_enter_name }}");
+        return;
+    }
+    
+    if (!capturedImage) {
+        alert("يرجى التقاط صورة أولاً");
+        return;
+    }
+    
+    // Add debug logging to see what's happening
+    console.log('Attempting to save employee:', { name: name, image: capturedImage ? 'image_data_present' : 'no_image' });
+    console.log('Captured image type:', typeof capturedImage);
+    console.log('Captured image length:', capturedImage ? capturedImage.length : 0);
+    
+    // Validate image format before sending
+    if (typeof capturedImage !== 'string' || !capturedImage.startsWith('data:image/')) {
+        alert("خطأ في تنسيق الصورة. يرجى التقاط صورة جديدة.");
+        return;
+    }
+    
+    $.ajax({
+        url: '/api/register_employee',
+        method: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify({
+            name: name,
+            image: capturedImage
+        }),
+        success: function(response) {
+            console.log('Save response:', response);
+            if (response.error) {
+                alert("خطأ في الحفظ: " + response.error);
+            } else {
+                alert(response.success || "تم حفظ الموظف بنجاح");
+                $('#employee-name').val('');
+                $('#camera-preview').html('<p>اضغط على زر التشغيل لبدء الكاميرا</p>');
+                $('#save-employee').prop('disabled', true);
+                $('#start-camera').prop('disabled', false);
+                
+                // Stop camera
+                if (stream) {
+                    stream.getTracks().forEach(track => track.stop());
+                    stream = null;
+                }
+            }
+        },
+        error: function(xhr, status, error) {
+            console.error("Save error:", { xhr: xhr, status: status, error: error });
+            console.log("Response text:", xhr.responseText);
+            alert("خطأ في الحفظ: " + (xhr.responseJSON?.error || error || "حدث خطأ غير معروف"));
+        }
+    });
+}
+
+// Capture image when video is playing and user clicks - with safety check
+document.addEventListener('click', function(e) {
+    if (e.target.id === 'video' && stream && !capturedImage) {
+        // Check jQuery availability before calling captureImage
+        if (typeof $ !== 'undefined') {
+            captureImage();
+        } else {
+            console.error('jQuery not available for image capture');
+            // Fallback to direct DOM approach if jQuery isn't available
+            if (stream) {
+                const video = document.getElementById('video');
+                const canvas = document.getElementById('canvas');
+                const context = canvas.getContext('2d');
+                
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                
+                capturedImage = canvas.toDataURL('image/jpeg');
+                // Update preview using direct DOM manipulation
+                const previewContainer = document.getElementById('camera-preview');
+                if (previewContainer) {
+                    previewContainer.innerHTML = '<img src="' + capturedImage + '" style="max-width: 100%; max-height: 300px;">';
+                }
+                const saveButton = document.getElementById('save-employee');
+                if (saveButton) {
+                    saveButton.disabled = false;
+                }
+            }
+        }
+    }
+});
+
+// Alternative method to ensure save button works even if initial binding fails
+document.addEventListener('DOMContentLoaded', function() {
+    const saveButton = document.getElementById('save-employee');
+    if (saveButton) {
+        saveButton.addEventListener('click', function(e) {
+            e.preventDefault();
+            // Only call saveEmployee if jQuery is available or we're in a safe state
+            if (typeof $ !== 'undefined') {
+                saveEmployee();
+            } else {
+                console.error('Cannot save employee - jQuery not loaded');
+            }
+        });
+    }
+});
+
+// Add additional error handling for image capture failures
+document.addEventListener('DOMContentLoaded', function() {
+    const video = document.getElementById('video');
+    if (video) {
+        video.addEventListener('error', function(e) {
+            console.error('Video error:', e);
+            alert("خطأ في تشغيل الكاميرا. يرجى التأكد من إذن الكاميرا.");
+        });
+    }
+});
+</script>
+{% endblock %}

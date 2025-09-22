@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12 text-center mb-4">
+        <h2>{{ translations.welcome }}</h2>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">{{ translations.today_summary }}</h5>
+                <div id="summary" class="row">
+                    <div class="col-md-4 text-center">
+                        <div class="summary-card">
+                            <h3 id="total-employees">0</h3>
+                            <p>{{ translations.total_employees }}</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <div class="summary-card">
+                            <h3 id="present-today">0</h3>
+                            <p>{{ translations.present_today }}</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <div class="summary-card">
+                            <h3 id="absent-today">0</h3>
+                            <p>{{ translations.absent_today }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-body text-center">
+                <h5 class="card-title">{{ translations.instructions }}</h5>
+                <div class="btn-group" role="group">
+                    <a href="{{ url_for('mark_attendance') }}" class="btn btn-secondary btn-lg">
+                        <i class="fas fa-fingerprint"></i> {{ translations.mark_attendance }}
+                    </a>
+                    <a href="{{ url_for('attendance_history') }}" class="btn btn-accent btn-lg">
+                        <i class="fas fa-history"></i> {{ translations.attendance_history }}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Load jQuery before your custom script -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+$(document).ready(function() {
+    // Load summary data
+    $.get('/api/summary', function(data) {
+        $('#total-employees').text(data.total);
+        $('#present-today').text(data.present);
+        $('#absent-today').text(data.absent);
+    });
+});
+</script>
+{% endblock %}
